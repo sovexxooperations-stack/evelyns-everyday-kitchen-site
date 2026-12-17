@@ -4,14 +4,30 @@
   try { cfg = JSON.parse(document.getElementById('offer-config').textContent); } catch (e) {}
   var price = cfg.book ? cfg.book.price : 0;
 
-  /* ---------- Countdown to Christmas (US Eastern), real date only ---------- */
-  var el = document.querySelector('[data-countdown]');
-  if (el && cfg.christmas) {
-    var days = Math.ceil((Date.parse(cfg.christmas) - Date.now()) / 86400000);
-    if (days > 1) el.textContent = 'Christmas is in ' + days + ' days';
-    else if (days === 1) el.textContent = 'Christmas is tomorrow';
-    else el.textContent = 'Merry Christmas';
+  /* ---------- Christmas price countdown: ends with the Payhip sale (cfg.sale.end) ---------- */
+  var end = cfg.sale ? Date.parse(cfg.sale.end) : 0;
+  var regular = cfg.book ? cfg.book.regular_price : 0;
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  var timers = document.querySelectorAll('[data-timer]');
+  var longText = document.querySelectorAll('[data-countdown-text]');
+  var shortText = document.querySelectorAll('[data-countdown-short]');
+  function endSale() {
+    document.documentElement.classList.add('sale-over');
+    price = regular;
+    document.querySelectorAll('[data-price]').forEach(function (el) { el.textContent = '$' + regular.toFixed(2); });
   }
+  function tick() {
+    var left = end - Date.now();
+    if (!end || left <= 0) { endSale(); return false; }
+    var s = Math.floor(left / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+    var v = { d: pad(d), h: pad(h), m: pad(m), s: pad(s % 60) };
+    timers.forEach(function (t) { t.querySelectorAll('[data-t]').forEach(function (b) { b.textContent = v[b.getAttribute('data-t')]; }); });
+    var txt = d >= 1 ? 'ends in ' + d + (d === 1 ? ' day ' : ' days ') + h + ' h' : 'ends in ' + h + ' h ' + m + ' min';
+    longText.forEach(function (el) { el.textContent = txt; });
+    shortText.forEach(function (el) { el.textContent = txt; });
+    return true;
+  }
+  if (tick()) { var iv = setInterval(function () { if (!tick()) clearInterval(iv); }, 1000); }
 
   /* ---------- Measurement: loads only after the visitor accepts cookies ---------- */
   var CONSENT_KEY = 'ek_consent_v1';
@@ -83,7 +99,7 @@
 
   /* ---------- Sticky buy bar: after the hero, hidden while the offer is on screen ---------- */
   var sticky = document.getElementById('sticky');
-  var hero = document.querySelector('.hero-buy');
+  var hero = document.querySelector('.buy-row');
   var offer = document.getElementById('offer');
   if (sticky && hero && offer && 'IntersectionObserver' in window) {
     var pastHero = false, offerVisible = false;
@@ -94,6 +110,6 @@
       sticky.querySelector('a').tabIndex = show ? 0 : -1;
     };
     new IntersectionObserver(function (e) { pastHero = !e[0].isIntersecting && e[0].boundingClientRect.top < 0; update(); }).observe(hero);
-    new IntersectionObserver(function (e) { offerVisible = e[0].isIntersecting; update(); }, { threshold: 0.15 }).observe(offer);
+    new IntersectionObserver(function (e) { offerVisible = e[0].isIntersecting; update(); }, { threshold: 0 }).observe(offer);
   }
 })();
